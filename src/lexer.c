@@ -1,4 +1,5 @@
 #include "lexer.h"
+#include "characters.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -63,14 +64,20 @@ static wint_t raw(struct scan *s)
         case SH_LINE: break;
         case SH_END: return WEOF;
         case SH_READ_ERROR: s->error = SH_LEX_READ_ERROR; return WEOF;
+        case SH_WRITE_ERROR: s->error = SH_LEX_WRITE_ERROR; return WEOF;
         case SH_NUL_BYTE: s->error = SH_LEX_NUL_BYTE; return WEOF;
         }
     }
 
     size_t n = mbrtowc(&l->current, l->rest.data, l->rest.length, &l->state);
     if (n == (size_t)-1 || n == (size_t)-2) {
-        s->error = SH_LEX_ENCODING;
-        return WEOF;
+        if (MB_CUR_MAX != 1 || !sh_posix_ctype()) {
+            s->error = SH_LEX_ENCODING;
+            return WEOF;
+        }
+        l->state = (mbstate_t){};
+        l->current = (unsigned char)*l->rest.data;
+        n = 1;
     }
     l->width = n;
     return (wint_t)l->current;

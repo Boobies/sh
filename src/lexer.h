@@ -40,6 +40,7 @@ enum sh_lex_result {
     SH_LEX_OK,
     SH_LEX_END,
     SH_LEX_READ_ERROR,
+    SH_LEX_WRITE_ERROR,
     SH_LEX_NUL_BYTE,
     SH_LEX_ENCODING,
     SH_LEX_LOCALE,

@@ -94,6 +94,8 @@ struct sh_command {
 struct sh_syntax {
     struct sh_and_or *list;
     struct sh_storage *storage;
+    /* First unterminated here-document, for -n without walking the tree. */
+    size_t missing_delimiter_line;
 };
 
 enum sh_parse_result {

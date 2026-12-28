@@ -51,6 +51,9 @@ enum sh_read_result sh_read_line(struct sh_input *input, struct sh_line *line)
     }
 
     ++input->number;
+    if (input->verbose &&
+        fwrite(line->data, 1, line->length, input->verbose) != line->length)
+        return SH_WRITE_ERROR;
     if (memchr(line->data, '\0', line->length))
         return SH_NUL_BYTE;
     return SH_LINE;

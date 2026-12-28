@@ -1,3 +1,4 @@
+/sh
 /src/*.o
 /tests/*.o
 /tests/test_input
@@ -5,3 +6,4 @@
 /tests/test_parser
 /tests/test_split
 /tests/test_redirect
+/tests/test_options

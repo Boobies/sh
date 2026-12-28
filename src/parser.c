@@ -21,7 +21,7 @@ void sh_syntax_destroy(struct sh_syntax *tree)
             free(*item->text);
         free(item);
     }
-    tree->list = nullptr;
+    *tree = (struct sh_syntax){};
 }
 
 struct parser {
@@ -140,6 +140,8 @@ static void here_document(struct parser *p, struct sh_redirect *r)
         /* XCU 2.8.1 distinguishes redirection errors by command type.
            Keep the error on its redirection and finish the saved grammar. */
         r->error = SH_REDIRECT_MISSING_DELIMITER;
+        if (!p->tree->missing_delimiter_line)
+            p->tree->missing_delimiter_line = r->target->token.line;
         p->end = true;
         break;
     case SH_LEX_ESCAPE_UNKNOWN:

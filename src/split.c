@@ -1,12 +1,10 @@
 #include "split.h"
+#include "characters.h"
 
 #include <ctype.h>
-#include <langinfo.h>
-#include <locale.h>
 #include <stdcountof.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #include <wchar.h>
 #include <wctype.h>
 
@@ -15,21 +13,6 @@ struct sh_delimiter {
     size_t length;
     bool whitespace;
 };
-
-/* XBD 6.2 requires all 256 bytes to be valid in the POSIX locale.
-   Older glibc rejects high bytes in mbrtowc and lacks getlocalename_l. */
-static bool posix_ctype(void)
-{
-#if _POSIX_VERSION >= 202405L
-    const char *name = getlocalename_l(LC_CTYPE, uselocale((locale_t)0));
-#elif defined _NL_LOCALE_NAME
-    const char *name = nl_langinfo(_NL_LOCALE_NAME(LC_CTYPE));
-#else
-    const char *name = uselocale((locale_t)0) == LC_GLOBAL_LOCALE ?
-                       setlocale(LC_CTYPE, nullptr) : nullptr;
-#endif
-    return name && (!strcmp(name, "C") || !strcmp(name, "POSIX"));
-}
 
 void sh_ifs_destroy(struct sh_ifs *ifs)
 {
@@ -47,7 +30,7 @@ enum sh_ifs_result sh_ifs_init(struct sh_ifs *ifs, const char *value)
     if (!ifs->characters)
         return SH_IFS_NOMEM;
 
-    if (MB_CUR_MAX == 1 && posix_ctype()) {
+    if (MB_CUR_MAX == 1 && sh_posix_ctype()) {
         for (size_t i = 0; i < left; ++i)
             ifs->characters[i] = (struct sh_delimiter){
                 value + i, 1, isspace((unsigned char)value[i])

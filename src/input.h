@@ -4,10 +4,11 @@
 #include <stddef.h>
 #include <stdio.h>
 
-/* Initialize exactly one of string and stream. Both are borrowed. */
+/* Initialize exactly one of string and stream. All streams are borrowed. */
 struct sh_input {
     const char *string;
     FILE *stream;
+    FILE *verbose;  /* Optional copy of the input as read (set -v). */
     size_t number;
     char *buffer;
     size_t capacity;
@@ -22,6 +23,7 @@ enum sh_read_result {
     SH_LINE,
     SH_END,
     SH_READ_ERROR,
+    SH_WRITE_ERROR,
     SH_NUL_BYTE
 };
 

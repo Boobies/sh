@@ -541,6 +541,7 @@ static void missing_delimiters(void)
     struct sh_redirect *r = first(tree.list)->redirects;
     assert(r->error == SH_REDIRECT_OK && strcmp(r->body, "first\n") == 0);
     assert(r->next->error == SH_REDIRECT_MISSING_DELIMITER && !r->next->body);
+    assert(tree.missing_delimiter_line == 1);
     check_word(r->next->target, "B");
     check_word(first(tree.list)->simple.words->next, "arg");
     sh_syntax_destroy(&tree);
@@ -549,6 +550,11 @@ static void missing_delimiters(void)
     assert(first(tree.list)->redirects->error == SH_REDIRECT_MISSING_DELIMITER);
     check_word(first(tree.list)->simple.words->next, "arg");
     assert(first(tree.list->next)->redirects->error == SH_REDIRECT_MISSING_DELIMITER);
+    sh_syntax_destroy(&tree);
+    assert(!tree.missing_delimiter_line);
+
+    tree = parse("\nfalse && (cat <<A 'arg\nnext' <<B)\nbody\n");
+    assert(tree.missing_delimiter_line == 2);
     sh_syntax_destroy(&tree);
 
     /* Unlike a command_string, a stream needs a real terminating newline. */

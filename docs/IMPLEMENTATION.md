@@ -11,6 +11,71 @@ execution describe the intended behavior. In particular, the parser
 recognizes the scope of `time`, but the shell cannot yet produce timing
 reports.
 
+## Invoking the shell
+
+### Options
+
+The shell processes repeated options from left to right (XBD §12.1).
+The last setting for each option wins, including when a short option
+and its `-o` or `+o` equivalent appear together. For example,
+`sh -n +n -o noexec script` checks the script without running it.
+Combining `-c` and `-s` is a usage error in either order.
+
+A lone `-` ends option processing and is discarded. After `--` or
+another operand, a lone `-` is literal. Thus `sh -n -` reads standard
+input, `sh -n -- -` reads a file named `-`, and `sh -n script -`
+assigns `-` to the first positional parameter.
+
+The `sh` utility requires an option name after `-o` or `+o`. Omitting
+it is a usage error. The forms that display the current settings belong
+to the `set` special built-in (§2.15).
+
+The synopsis for `sh` lists `+i`. This option cancels an earlier `-i`
+and leaves automatic terminal detection in effect. For example,
+`sh -i +i` is interactive when both standard input and standard error
+are terminals. With `sh -i +i script`, the shell reads the script
+non-interactively.
+
+### Startup locale
+
+The shell selects the locale from the environment at startup. If the
+requested locale is unavailable, a non-interactive shell reports an
+error and exits with status 1. An interactive shell warns and uses the
+C locale (XBD §8.2).
+
+The shell saves the startup locale for token recognition. Later changes
+to `LC_CTYPE` affect operations such as [field splitting](#field-splitting)
+but leave the interpretation of shell syntax unchanged (§2.5.3).
+
+### Script lookup
+
+The shell opens the `command_file` operand as given. A name without
+a slash refers to a file in the current directory. If that file is
+missing, the shell returns 127 without searching `PATH`. The script
+must be readable and need not be executable. These rules also apply
+to `sh -n`.
+
+### Diagnostics
+
+The shell reports parse errors on standard error in the format
+`source:line: message` (XCU §1.4). Lines are numbered from 1. The
+source is the script pathname as supplied, the `command_name` operand
+for `-c`, or `standard input` for commands read from standard input.
+When `-c` has no `command_name`, the shell uses its own `argv[0]`.
+
+### Exit status
+
+Within the range 1–125 allowed by the POSIX `sh` utility, a
+non-interactive shell returns 2 for usage and shell language syntax
+errors and 1 for other shell errors. For example, `sh -nc` without a
+command string and `sh -nc 'if'` both return 2. The former lacks an
+operand and the latter contains an incomplete command.
+
+POSIX specifies separate statuses for a command file that cannot be
+executed due to `ENOEXEC` (126), a missing command file (127) and an
+unrecoverable error while reading commands (128). A read error in the
+file operand of the `.` special built-in has separate rules (§2.8.1).
+
 ## Input and quoting
 
 ### Interpreter line
@@ -318,8 +383,10 @@ F
 ```
 
 Reaching the end of input without a terminating line is a redirection
-error. The end of a `command_string` operand to `sh -c` counts as a
-newline when locating the terminator. A stream requires an actual
-terminating newline.
+error. The syntax checker (`sh -n`) reports this error and returns 1
+even if the command containing the here-document would be skipped.
+The end of a `command_string` operand to `sh -c` counts as a newline
+when locating the terminator. A stream requires an actual terminating
+newline.
 
 See also [Shell extensions](EXTENSIONS.md).

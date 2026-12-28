@@ -387,6 +387,11 @@ static void multibyte(void)
 
 static void syntax_bytes(void)
 {
+    /* Single-byte characters in the C startup locale (XBD 6.2). */
+    check_string("\x80\xff|x", (struct expected[]){
+        {SH_TOKEN, "\x80\xff", 1}, {SH_PIPE, "|", 1}, {SH_TOKEN, "x", 1}, {}
+    });
+
     locale_t gbk = newlocale(LC_CTYPE_MASK, "zh_CN.gbk", (locale_t)0);
     if (!gbk)
         return;
