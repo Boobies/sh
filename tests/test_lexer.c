@@ -225,6 +225,12 @@ static void trailing_backslash(void)
 
 static void io_location(void)
 {
+    /* A location's spelling determines the token. Name validation belongs
+       to the parser, including when part of the name is quoted. */
+    check_string("{a-b}>out {'fd'}<&0", (struct expected[]){
+        {SH_IO_LOCATION, "{a-b}", 1}, {SH_GREAT, ">", 1}, {SH_TOKEN, "out", 1},
+        {SH_IO_LOCATION, "{'fd'}", 1}, {SH_LESSAND, "<&", 1}, {SH_TOKEN, "0", 1}, {}
+    });
     check_string("{fd}>out {in}<src {x}\\\n>>log", (struct expected[]){
         {SH_IO_LOCATION, "{fd}", 1}, {SH_GREAT, ">", 1}, {SH_TOKEN, "out", 1},
         {SH_IO_LOCATION, "{in}", 1}, {SH_LESS, "<", 1}, {SH_TOKEN, "src", 1},

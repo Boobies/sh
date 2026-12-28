@@ -67,6 +67,30 @@ static void simple_commands(void)
     sh_syntax_destroy(&tree);
 }
 
+static void redirection_locations(void)
+{
+    struct sh_syntax tree = parse("{_log2}>>out cmd {f\\\nd}<&0 {if}>&-; "
+                                  "cat {doc}<<E\nbody\nE\n");
+    struct sh_redirect *r = first(tree.list)->redirects;
+    check_word(r->source, "{_log2}");
+    check_word(r->next->source, "{fd}");
+    check_word(r->next->next->source, "{if}");
+    r = first(tree.list->next)->redirects;
+    check_word(r->source, "{doc}");
+    assert(strcmp(r->body, "body\n") == 0);
+    sh_syntax_destroy(&tree);
+
+    /* The operand of a duplication may still change at expansion time. */
+    tree = parse("cmd '{a-b}' >out {fd} >&bad {}<in {dup}<&\"$source\"");
+    struct sh_command *cmd = first(tree.list);
+    check_word(cmd->simple.words->next, "'{a-b}'");
+    check_word(cmd->simple.words->next->next, "{fd}");
+    check_word(cmd->simple.words->next->next->next, "{}");
+    check_word(cmd->redirects->next->target, "bad");
+    check_word(cmd->redirects->next->next->next->target, "\"$source\"");
+    sh_syntax_destroy(&tree);
+}
+
 static void reserved_words(void)
 {
     struct sh_syntax tree = parse("[[; ]]; function; namespace; select; 'time'; "
@@ -618,6 +642,10 @@ static void invalid(void)
         "time", "time;", "time\n", "time || fallback", "time && a", "time | b",
         "a | time", "time -p", "time -p --;", "time time", "time time || fallback",
         "time ! foo | bar", "a | time ! b | c", "time -p !(cmd)",
+        "{9fd}>out", "cmd {bad-name}<in", "false && cmd {a.b}>out",
+        "cmd {'fd'}>out", "cmd {f\"d\"}>&-", "cmd {f\\d}<&0",
+        "cmd {$name}>out", "cmd {a=b}>>log", "(cmd) {1}<>file",
+        "{ cmd; } {a:b}>out", "cmd {bad-name}<<E\nE\n",
         "a 2>", "> ;", "a > | b", "()", "{ ; }", "(a", "a )", "{ a }",
         "if a; then fi", "if a; b; fi", "if a; then b", "else", "done",
         "while a; done", "until a; do done", "for 1 in x; do a; done",
@@ -689,6 +717,7 @@ int main(void)
     startup = duplocale(uselocale((locale_t)0));
     assert(startup);
     simple_commands();
+    redirection_locations();
     reserved_words();
     precedence();
     timed_commands();

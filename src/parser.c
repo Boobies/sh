@@ -227,7 +227,15 @@ static bool redirect_op(int kind)
 static struct sh_redirect *redirect(struct parser *p)
 {
     struct sh_word *source = nullptr;
-    if (peek(p) == SH_IO_NUMBER || peek(p) == SH_IO_LOCATION)
+    int kind = peek(p);
+    if (kind == SH_IO_LOCATION) {
+        /* XCU 2.10.1 recognizes the braces. Require a literal shell name
+           between them before reading the operator or its operand. */
+        const char *text = p->token.text;
+        if (p->token.quoted || !sh_is_name(text + 1, strlen(text) - 2))
+            syntax(p, nullptr);
+    }
+    if (kind == SH_IO_NUMBER || kind == SH_IO_LOCATION)
         source = save_word(p);
     if (!redirect_op(peek(p))) {
         if (source)

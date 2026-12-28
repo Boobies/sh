@@ -2,16 +2,12 @@
 #define SH_PARSER_H
 
 #include "lexer.h"
+#include "redirect.h"
 
 /* All words retain their original spelling until expansion (XCU 2.10). */
 struct sh_word {
     struct sh_token token;
     struct sh_word *next;
-};
-
-enum sh_redirect_error {
-    SH_REDIRECT_OK,
-    SH_REDIRECT_MISSING_DELIMITER
 };
 
 struct sh_redirect {

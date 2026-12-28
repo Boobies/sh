@@ -6,9 +6,10 @@ guide describes the choices made by `sh`. Section numbers refer to the
 *Shell Command Language* (XCU Chapter 2) unless otherwise indicated.
 
 The [current build](../README.md#current-support) supports parsing and
-parts of word expansion. Examples involving command execution describe
-the intended behavior. In particular, the parser recognizes the scope of
-`time`, but the shell cannot yet produce timing reports.
+parts of word expansion and redirection. Examples involving command
+execution describe the intended behavior. In particular, the parser
+recognizes the scope of `time`, but the shell cannot yet produce timing
+reports.
 
 ## Input and quoting
 
@@ -190,19 +191,108 @@ versions of glibc where `mbrtowc` rejects bytes with the high bit set.
 
 ### Redirection locations
 
-The parser recognizes the optional `IO_LOCATION` token (§§2.7 and 2.10.1).
-A token of at least three characters must start with `{`, end with `}`
-and be delimited by `<` or `>`.
+Use `{name}` in place of a descriptor number to have the shell select
+a descriptor and store its decimal number in a variable. POSIX leaves
+the behavior of this optional form to the implementation (§2.7).
+
+The tokenizer recognizes an `IO_LOCATION` when a token of at least three
+characters starts with `{`, ends with `}` and is immediately followed
+by `<` or `>` (§2.10.1). The parser requires a valid, unquoted shell
+variable name between the braces. An invalid name is a syntax error
+even in a command that would be skipped.
 
 | Input | Interpretation |
 | --- | --- |
 | `{fd}>out` | `{fd}` is the location for the redirection. |
+| `{bad-name}>out` | Syntax error because the name contains a hyphen. |
+| `{"fd"}>out` | Syntax error because the name is quoted. |
+| `'{fd}'>out` | Quoting the entire word makes it an ordinary word. |
 | `{fd} >out` | The blank makes `{fd}` a separate word. |
 | `{}>out` | The empty braces form an ordinary word. |
 
-Support currently covers recognition and parsing. The rules for valid
-locations, descriptor selection and storage, and descriptor lifetime
-remain open.
+#### Allocation and lifetime
+
+Opening a file or duplicating a descriptor into a location allocates
+the lowest available descriptor greater than 9. The variable's previous
+value plays no part in selecting the number. Redirections take effect
+from left to right.
+
+| Initial variable state | Ordinary redirection | `exec` without a utility |
+| --- | --- | --- |
+| Unset | Set for the command, then unset again. | Keep the assigned number. |
+| Set | Shadow the value for the command, then restore it. | Replace the previous value. |
+| Read-only | Redirection error. | Redirection error. |
+
+The location is part of the redirection. The shell checks that it can
+write the variable before attempting an assignment. The rules for
+assignment words preceding a command (§2.9.1.2) apply separately.
+
+An ordinary redirection ends with its command. In this example the
+group writes to `log`. On leaving the group, the shell closes the new
+descriptor and restores the value `original`.
+
+```sh
+fd=original
+{
+    printf 'first\n' >&"$fd"
+} {fd}>log
+```
+
+With no utility operand, `exec` changes the current shell environment.
+The descriptor stays open for later commands in that environment.
+Subsequently executed utilities do not inherit it by default. An explicit
+redirection can still use it, as in the two writes below (see the
+POSIX `exec` special built-in and §2.13).
+
+```sh
+exec {fd}>log
+printf 'first\n' >&"$fd"
+printf 'second\n' >&"$fd"
+exec {fd}>&-
+```
+
+#### Closing a descriptor by name
+
+Both `{fd}>&-` and `{fd}<&-` close the descriptor whose number is
+stored in `fd` and unset the variable. The descriptor's access mode
+does not matter for closure.
+
+An ordinary close lasts for the command. During the command, the
+descriptor is closed and `fd` is unset. When the command ends, the
+shell restores the original variable value and descriptor, including
+its number, flags and open file description.
+
+```sh
+exec {fd}>log
+{
+    printf '%s\n' "${fd-unset}"    # Prints unset
+} {fd}>&-
+printf 'restored\n' >&"$fd"         # Writes to log
+exec {fd}>&-
+```
+
+With `exec` and no utility operand, the close persists and the variable
+stays unset. Closing a valid descriptor number that is already closed
+succeeds. An unset or read-only variable, or a value that is not a valid
+descriptor number, causes a redirection error. Repeating the final
+`exec {fd}>&-` above therefore fails because `fd` is now unset.
+
+### Descriptor numbers and duplication
+
+The supported range is zero through the current `OPEN_MAX` minus one
+(§2.7). The same range applies to a descriptor number used for closure.
+Numbers consist of one or more decimal digits. Leading zeros are allowed
+and do not change the base.
+
+For `<&` and `>&`, the shell checks the operand after expansion
+(§§2.7.5 and 2.7.6). A single `-` requests closure. A descriptor number
+requests duplication. Every other operand, including an empty string,
+a signed number or a filename, causes a redirection error.
+
+For duplication, `<&` requires a source open for reading and `>&`
+requires a source open for writing. A descriptor open for both reading
+and writing works with either operator. A closed descriptor or a source
+open in the wrong direction causes a redirection error.
 
 ### Here-documents
 
